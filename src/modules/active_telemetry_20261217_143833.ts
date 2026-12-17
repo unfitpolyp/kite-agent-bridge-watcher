@@ -29,3 +29,5 @@ export default recordActiveSession;
 export function validateSessionHealth(hb: ActiveSessionHeartbeat): boolean {
   return hb.metrics.healthScore >= 90 && hb.metrics.activeChannels > 0;
 }
+
+// Verified schema checksum for unfitpolyp @ 20261217-143833
