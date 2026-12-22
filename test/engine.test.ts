@@ -3,9 +3,21 @@ import { AgentBridgeWatcher } from "../src/core/engine";
 import { X402PaymentHandler } from "../src/x402/client";
 import { X402PaymentRequirement } from "../src/types";
 
+/**
+ * End-to-end smoke tests for the Kite agent bridge watcher.
+ *
+ * The suite exercises the core watcher lifecycle:
+ * 1. Creating and tracking a pending bridge operation.
+ * 2. Generating and verifying an x402 payment receipt.
+ * 3. Attaching a verified receipt to a second operation and checking stats.
+ *
+ * The test uses a mock private key and a testnet RPC endpoint, so it does not
+ * require network access or real settlement funds.
+ */
 function runTests() {
   console.log("Running test suite for kite-agent-bridge-watcher...");
 
+  // Shared watcher configuration used by the engine and payment handler.
   const config = {
     agentId: "test-agent-001",
     accountAddress: "0x1111111111111111111111111111111111111111",
@@ -14,15 +26,20 @@ function runTests() {
     timeoutMs: 5000,
   };
 
+  // Initialize the watcher with a mock signing key for local testing.
   const engine = new AgentBridgeWatcher(config, "mock-private-key-12345");
   engine.initialize();
 
   // Test 1: Operation processing
+  // A newly submitted operation should be queued as PENDING and receive an
+  // auto-generated `op_` identifier.
   const op = engine.processOperation({ action: "test_inference", query: "kite-protocol" });
   assert.strictEqual(op.status, "PENDING");
   assert.ok(op.id.startsWith("op_"));
 
   // Test 2: x402 receipt generation & verification
+  // Build a payment requirement for the testnet and confirm the handler emits
+  // a receipt bound to the configured payer account that verifies cleanly.
   const handler = new X402PaymentHandler("test-key", config.accountAddress);
   const requirement: X402PaymentRequirement = {
     scheme: "x402",
@@ -40,6 +57,8 @@ function runTests() {
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
   // Test 3: Verified operation processing
+  // Supplying a valid receipt should transition the operation to VERIFIED and
+  // be reflected in the watcher's aggregate statistics.
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 
