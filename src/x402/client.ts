@@ -26,12 +26,13 @@ export class X402PaymentHandler {
     };
 
     for (const part of parts) {
-      const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+      const [key, val] = this.parseHeaderPair(part);
       if (!key || val === undefined || val.length === 0) continue;
       if (key === "payee") result.payee = val;
       if (key === "amount") {
-        if (!/^\d+$/.test(val)) continue;
-        result.amount = BigInt(val);
+        const amount = this.parseAmount(val);
+        if (amount === undefined) continue;
+        result.amount = amount;
       }
       if (key === "token") result.tokenAddress = val;
       if (key === "nonce") result.nonce = val;
@@ -43,6 +44,22 @@ export class X402PaymentHandler {
     }
 
     return result as X402PaymentRequirement;
+  }
+
+  /**
+   * Split a single header segment into a key/value pair, stripping surrounding quotes
+   */
+  private parseHeaderPair(part: string): [string | undefined, string | undefined] {
+    const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+    return [key, val];
+  }
+
+  /**
+   * Parse a numeric amount value, returning undefined when malformed
+   */
+  private parseAmount(val: string): bigint | undefined {
+    if (!/^\d+$/.test(val)) return undefined;
+    return BigInt(val);
   }
 
   /**
