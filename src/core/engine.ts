@@ -20,10 +20,14 @@ export class AgentBridgeWatcher {
     console.log(`[AgentBridgeWatcher] Initialized for agent ${this.config.agentId} on Kite Network (chainId: 2368)`);
   }
 
+  private computePayloadDigest(payload: Record<string, unknown>): string {
+    const payloadStr = JSON.stringify(payload);
+    return crypto.createHash("sha256").update(payloadStr).digest("hex");
+  }
+
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
-    const payloadStr = JSON.stringify(payload);
-    const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
+    const digest = this.computePayloadDigest(payload);
 
     const record: ExecutionRecord = {
       id,
