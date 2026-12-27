@@ -56,6 +56,20 @@ function runTests() {
   assert.strictEqual(receipt.payer, config.accountAddress);
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
+  // Test 2b: Expired payment requirement boundary check
+  // An already-expired requirement must be rejected before a receipt is
+  // generated, so the handler cannot issue credentials for stale payments.
+  const expiredRequirement: X402PaymentRequirement = {
+    ...requirement,
+    nonce: "nonce-expired-0001",
+    expiry: Date.now() - 1000,
+  };
+  assert.throws(
+    () => handler.generateReceipt(expiredRequirement),
+    /expir/i,
+    "generateReceipt should reject an expired payment requirement"
+  );
+
   // Test 3: Verified operation processing
   // Supplying a valid receipt should transition the operation to VERIFIED and
   // be reflected in the watcher's aggregate statistics.
