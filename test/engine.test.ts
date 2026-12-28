@@ -9,7 +9,8 @@ import { X402PaymentRequirement } from "../src/types";
  * The suite exercises the core watcher lifecycle:
  * 1. Creating and tracking a pending bridge operation.
  * 2. Generating and verifying an x402 payment receipt.
- * 3. Attaching a verified receipt to a second operation and checking stats.
+ * 3. Rejecting receipts for already-expired payment requirements.
+ * 4. Attaching a verified receipt to a second operation and checking stats.
  *
  * The test uses a mock private key and a testnet RPC endpoint, so it does not
  * require network access or real settlement funds.
@@ -76,6 +77,7 @@ function runTests() {
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 
+  // The watcher now tracks both operations: one PENDING and one VERIFIED.
   const stats = engine.getStats();
   assert.strictEqual(stats.totalRecords, 2);
   assert.strictEqual(stats.verifiedCount, 1);
