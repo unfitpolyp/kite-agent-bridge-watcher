@@ -57,6 +57,20 @@ function runTests() {
   assert.strictEqual(receipt.payer, config.accountAddress);
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
+  // Test 2a: Receipt must not verify against a different requirement
+  // A receipt is bound to the requirement it was generated for, so changing the
+  // nonce or amount must cause verification to fail.
+  const mismatchedRequirement: X402PaymentRequirement = {
+    ...requirement,
+    nonce: "nonce-other-0002",
+    amount: 750000n,
+  };
+  assert.strictEqual(
+    handler.verifyReceipt(receipt, mismatchedRequirement),
+    false,
+    "verifyReceipt should reject a receipt bound to a different requirement"
+  );
+
   // Test 2b: Expired payment requirement boundary check
   // An already-expired requirement must be rejected before a receipt is
   // generated, so the handler cannot issue credentials for stale payments.
