@@ -11,7 +11,21 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Parse WWW-Authenticate header from HTTP 402 Payment Required response
+   * Parse a `WWW-Authenticate` header from an HTTP 402 Payment Required response
+   * into an {@link X402PaymentRequirement}.
+   *
+   * The header is expected to be a comma-separated list of `key=value` pairs
+   * (for example `x402 payee="0xabc",amount="1000",token="0xdef",nonce="n1",expiry="1700000000000"`).
+   * Surrounding quotes on values are stripped. Fields that are absent or malformed
+   * (non-numeric `amount`, non-integer `expiry`) are skipped rather than throwing.
+   *
+   * Defaults applied when not supplied by the header: `scheme: "x402"`,
+   * `chainId: 2368`, and `network: "kite-testnet"`.
+   *
+   * @param headerValue Raw `WWW-Authenticate` header value.
+   * @returns The parsed payment requirement. Callers should validate that the
+   *          required fields (`payee`, `amount`, `nonce`, `expiry`) are present.
+   * @throws Error when `headerValue` is empty or whitespace-only.
    */
   public parseChallenge(headerValue: string): X402PaymentRequirement {
     if (!headerValue || headerValue.trim().length === 0) {
@@ -47,7 +61,12 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Split a single header segment into a key/value pair, stripping surrounding quotes
+   * Split a single header segment into a key/value pair, trimming whitespace and
+   * stripping surrounding double quotes from both sides.
+   *
+   * @param part A single comma-delimited segment such as `payee="0xabc"`.
+   * @returns A `[key, value]` tuple; either element may be `undefined` when the
+   *          segment does not contain a `=` separator.
    */
   private parseHeaderPair(part: string): [string | undefined, string | undefined] {
     const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
@@ -55,7 +74,12 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Parse a numeric amount value, returning undefined when malformed
+   * Parse a numeric amount value as a non-negative integer.
+   *
+   * @param val Raw amount string from the challenge header.
+   * @returns The parsed `bigint`, or `undefined` when `val` is not a plain
+   *          sequence of decimal digits (negative values, decimals, and
+   *          non-numeric input are rejected).
    */
   private parseAmount(val: string): bigint | undefined {
     if (!/^\d+$/.test(val)) return undefined;
@@ -63,7 +87,16 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Generates a signed cryptographic receipt satisfying the x402 challenge
+   * Generate a signed receipt satisfying an x402 challenge.
+   *
+   * The signature is an HMAC-SHA256 over
+   * `${receiptId}:${accountAddress}:${payee}:${amount}:${nonce}:${timestamp}`
+   * keyed with the handler's private key, binding the receipt to the payer,
+   * payee, amount, nonce, and issuance time.
+   *
+   * @param req The payment requirement obtained from {@link parseChallenge}.
+   * @returns A receipt containing the generated id, payer/payee addresses,
+   *          amount, signature, and issuance timestamp.
    */
   public generateReceipt(req: X402PaymentRequirement): X402Receipt {
     const receiptId = `rcpt_${crypto.randomBytes(12).toString("hex")}`;
@@ -82,7 +115,16 @@ export class X402PaymentHandler {
   }
 
   /**
-   * Verifies receipt authenticity on payee side
+   * Verify receipt authenticity on the payee side.
+   *
+   * Checks that the receipt targets the same payee (case-insensitive), covers
+   * at least the requested amount, has not passed the challenge expiry, and
+   * carries a non-empty signature. Note that this does not re-derive the HMAC
+   * signature; it is a structural/expiry check performed against the challenge.
+   *
+   * @param receipt Receipt produced by {@link generateReceipt}.
+   * @param req The original payment requirement.
+   * @returns `true` when all checks pass, otherwise `false`.
    */
   public verifyReceipt(receipt: X402Receipt, req: X402PaymentRequirement): boolean {
     if (receipt.payee.toLowerCase() !== req.payee.toLowerCase()) return false;
