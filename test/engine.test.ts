@@ -82,7 +82,7 @@ function runTests() {
   assert.throws(
     () => handler.generateReceipt(expiredRequirement),
     /expir/i,
-    "generateReceipt should reject an expired payment requirement"
+    "generateReceipt should reject an expired payment requirement before issuing a receipt"
   );
 
   // Test 3: Verified operation processing
