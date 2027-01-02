@@ -26,6 +26,10 @@ export class AgentBridgeWatcher {
   }
 
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new TypeError("[AgentBridgeWatcher] processOperation requires a non-null object payload");
+    }
+
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
     const digest = this.computePayloadDigest(payload);
 
